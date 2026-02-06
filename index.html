@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-select=none">
+    <title>Color Matcher Pro - Refleks Kilat</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
+
+        :root {
+            --bg: #0f172a;
+            --surface: #1e293b;
+            --primary: #6366f1;
+            --success: #22c55e;
+            --danger: #ef4444;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--bg);
+            color: #f8fafc;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        /* Target Dot Styling */
+        .dot {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            transition: all 0.15s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .dot-pop {
+            animation: dotPop 0.3s ease-out;
+        }
+
+        @keyframes dotPop {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* Keyboard-style Buttons */
+        .key-btn {
+            height: 80px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 20px;
+            background: var(--surface);
+            border: 2px solid #334155;
+            transition: all 0.1s ease;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .key-btn:active { transform: scale(0.92); }
+        
+        /* Feedback Colors */
+        .key-btn.correct { background: var(--success) !important; border-color: #4ade80 !important; color: white; }
+        .key-btn.wrong { background: var(--danger) !important; border-color: #f87171 !important; animation: shake 0.2s; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        /* Countdown Visual */
+        .countdown-text {
+            font-size: 8rem;
+            font-weight: 800;
+            animation: countZoom 0.8s ease-out infinite;
+        }
+
+        @keyframes countZoom {
+            0% { transform: scale(2.5); opacity: 0; }
+            50% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(0.8); opacity: 0; }
+        }
+
+        .progress-bar-fill {
+            transition: width 0.3s ease-out;
+        }
+
+        .timer-circle {
+            transition: stroke-dashoffset 0.1s linear;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4">
+
+    <!-- HUD (Heads Up Display) -->
+    <div class="w-full max-w-sm mb-8">
+        <div class="flex justify-between items-end mb-4">
+            <div>
+                <p id="round-label" class="text-[10px] font-bold text-slate-500 uppercase tracking-[0.2em]">Ronde 1 / 15</p>
+                <h1 id="score-display" class="text-5xl font-extrabold text-white">00</h1>
+            </div>
+            
+            <!-- Timer Visual (Circle) -->
+            <div class="relative flex items-center justify-center w-16 h-16">
+                <svg class="w-full h-full transform -rotate-90">
+                    <circle cx="32" cy="32" r="28" stroke="currentColor" stroke-width="4" fill="transparent" class="text-slate-800" />
+                    <circle id="timer-bar" cx="32" cy="32" r="28" stroke="currentColor" stroke-width="4" fill="transparent" stroke-dasharray="175.9" stroke-dashoffset="0" class="timer-circle text-indigo-500" />
+                </svg>
+                <span id="timer-text" class="absolute text-xs font-bold">1.5s</span>
+            </div>
+        </div>
+
+        <!-- Global Progress Bar -->
+        <div class="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+            <div id="progress-fill" class="progress-bar-fill h-full bg-indigo-500 w-0"></div>
+        </div>
+    </div>
+
+    <!-- Gameplay Center -->
+    <main class="flex flex-col items-center w-full max-w-sm">
+        <div class="h-48 flex items-center justify-center mb-10">
+            <div id="target-dot" class="dot opacity-0"></div>
+        </div>
+
+        <!-- Control Grid -->
+        <div class="grid grid-cols-4 gap-3 w-full">
+            <button class="key-btn" id="btn-a" onclick="handleInput('a')">
+                <span class="text-2xl font-bold">A</span>
+                <div class="w-4 h-4 rounded-full bg-red-500 mt-1"></div>
+            </button>
+            <button class="key-btn" id="btn-s" onclick="handleInput('s')">
+                <span class="text-2xl font-bold">S</span>
+                <div class="w-4 h-4 rounded-full bg-blue-500 mt-1"></div>
+            </button>
+            <button class="key-btn" id="btn-d" onclick="handleInput('d')">
+                <span class="text-2xl font-bold">D</span>
+                <div class="w-4 h-4 rounded-full bg-green-500 mt-1"></div>
+            </button>
+            <button class="key-btn" id="btn-f" onclick="handleInput('f')">
+                <span class="text-2xl font-bold">F</span>
+                <div class="w-4 h-4 rounded-full bg-yellow-500 mt-1"></div>
+            </button>
+        </div>
+        
+        <p class="mt-8 text-slate-500 text-[10px] font-bold uppercase tracking-widest opacity-40">Desktop: Tekan A S D F</p>
+    </main>
+
+    <!-- UI Overlay (Main Menu, Countdown, Results) -->
+    <div id="overlay" class="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-6">
+        
+        <!-- UI: Start Menu -->
+        <div id="screen-start" class="text-center">
+            <div class="w-20 h-20 bg-indigo-600 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-2xl shadow-indigo-600/40 rotate-12">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+            </div>
+            <h2 class="text-4xl font-black mb-2 tracking-tighter italic">COLOR<span class="text-indigo-500">MATCH</span></h2>
+            <p class="text-slate-400 mb-10 text-sm max-w-[200px] mx-auto">Klik tombol yang sesuai warna titik secepat mungkin!</p>
+            <button onclick="startCountdown()" class="w-full bg-white text-slate-900 py-4 px-12 rounded-2xl font-extrabold tracking-tight hover:bg-indigo-50 active:scale-95 transition-all">MULAI BERMAIN</button>
+        </div>
+
+        <!-- UI: Countdown -->
+        <div id="screen-countdown" class="hidden text-center">
+            <div id="countdown-number" class="countdown-text text-white">3</div>
+            <p class="text-indigo-400 font-bold tracking-widest uppercase text-xs">Bersiap!</p>
+        </div>
+
+        <!-- UI: Results -->
+        <div id="screen-result" class="hidden w-full max-w-xs">
+            <div class="bg-slate-900 border border-white/10 rounded-[2.5rem] p-8 text-center shadow-2xl">
+                <p class="text-indigo-400 font-bold text-[10px] uppercase tracking-[0.2em] mb-2">Permainan Selesai</p>
+                <div id="result-score" class="text-7xl font-black mb-6">0</div>
+                
+                <div class="grid grid-cols-2 gap-4 mb-8">
+                    <div class="bg-slate-800/50 p-4 rounded-2xl border border-white/5">
+                        <p class="text-[9px] text-slate-500 uppercase font-bold mb-1">Akurasi</p>
+                        <p id="result-acc" class="text-lg font-bold">0%</p>
+                    </div>
+                    <div class="bg-slate-800/50 p-4 rounded-2xl border border-white/5">
+                        <p class="text-[9px] text-slate-500 uppercase font-bold mb-1">Benar</p>
+                        <p id="result-correct" class="text-lg font-bold">0</p>
+                    </div>
+                </div>
+                
+                <button onclick="startCountdown()" class="w-full bg-indigo-600 py-4 rounded-2xl font-bold text-white shadow-lg shadow-indigo-600/30 active:scale-95 transition-all">MAIN LAGI</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Konfigurasi Warna & Kunci
+        const CONFIG = {
+            a: { color: '#ef4444', glow: 'rgba(239, 68, 68, 0.4)' },
+            s: { color: '#3b82f6', glow: 'rgba(59, 130, 246, 0.4)' },
+            d: { color: '#22c55e', glow: 'rgba(34, 197, 94, 0.4)' },
+            f: { color: '#eab308', glow: 'rgba(234, 179, 8, 0.4)' }
+        };
+
+        const KEYS = ['a', 's', 'd', 'f'];
+        
+        // State Permainan
+        let state = {
+            active: false,
+            score: 0,
+            round: 0,
+            totalRounds: 15,
+            correct: 0,
+            target: '',
+            isLocked: false,
+            timeLeft: 1.5,
+            timerId: null
+        };
+
+        // DOM Elements
+        const overlay = document.getElementById('overlay');
+        const scStart = document.getElementById('screen-start');
+        const scCountdown = document.getElementById('screen-countdown');
+        const scResult = document.getElementById('screen-result');
+        const dot = document.getElementById('target-dot');
+        const timerBar = document.getElementById('timer-bar');
+
+        // Memulai Countdown 3-2-1
+        function startCountdown() {
+            scStart.classList.add('hidden');
+            scResult.classList.add('hidden');
+            scCountdown.classList.remove('hidden');
+            overlay.classList.remove('hidden');
+
+            let count = 3;
+            const cdText = document.getElementById('countdown-number');
+            cdText.innerText = count;
+
+            const interval = setInterval(() => {
+                count--;
+                if (count > 0) {
+                    cdText.innerText = count;
+                } else if (count === 0) {
+                    cdText.innerText = 'GO!';
+                } else {
+                    clearInterval(interval);
+                    initGame();
+                }
+            }, 800);
+        }
+
+        // Inisialisasi Game
+        function initGame() {
+            state = { 
+                active: true, score: 0, round: 0, totalRounds: 15, 
+                correct: 0, target: '', isLocked: false, timeLeft: 1.5 
+            };
+            overlay.classList.add('hidden');
+            scCountdown.classList.add('hidden');
+            dot.classList.remove('opacity-0');
+            nextRound();
+        }
+
+        // Navigasi Ronde
+        function nextRound() {
+            if (state.round >= state.totalRounds) return endGame();
+            
+            clearInterval(state.timerId);
+            state.round++;
+            state.isLocked = false;
+            state.timeLeft = 1.5;
+            state.target = KEYS[Math.floor(Math.random() * 4)];
+
+            // Visual Update
+            dot.className = 'dot dot-pop';
+            dot.style.backgroundColor = CONFIG[state.target].color;
+            dot.style.boxShadow = `0 0 50px ${CONFIG[state.target].glow}`;
+            
+            updateHUD();
+            startTimer();
+        }
+
+        // Timer Logic Per Soal
+        function startTimer() {
+            const step = 0.05;
+            state.timerId = setInterval(() => {
+                state.timeLeft -= step;
+                
+                // Visual Circle Update
+                const offset = 175.9 - (state.timeLeft / 1.5) * 175.9;
+                timerBar.style.strokeDashoffset = offset;
+                document.getElementById('timer-text').innerText = Math.max(0, state.timeLeft).toFixed(1) + 's';
+
+                if (state.timeLeft <= 0) {
+                    handleInput(null); // Timeout dianggap salah
+                }
+            }, 50);
+        }
+
+        // Input Handling
+        function handleInput(key) {
+            if (!state.active || state.isLocked) return;
+            state.isLocked = true;
+            clearInterval(state.timerId);
+
+            const isCorrect = key === state.target;
+            const btn = key ? document.getElementById('btn-' + key) : null;
+
+            if (isCorrect) {
+                // Bonus poin berdasarkan sisa waktu
+                state.score += 10 + Math.round(state.timeLeft * 10);
+                state.correct++;
+                if (btn) btn.classList.add('correct');
+                dot.style.transform = 'scale(1.4)';
+                dot.style.opacity = '0';
+            } else {
+                if (btn) btn.classList.add('wrong');
+                // Red flash effect
+                document.body.style.backgroundColor = '#2d0a0a';
+                setTimeout(() => document.body.style.backgroundColor = '', 200);
+            }
+
+            // Jeda singkat sebelum ronde berikutnya
+            setTimeout(() => {
+                if (btn) btn.classList.remove('correct', 'wrong');
+                dot.style.transform = 'scale(1)';
+                dot.style.opacity = '1';
+                nextRound();
+            }, 250);
+        }
+
+        // Update HUD (Skor & Progress)
+        function updateHUD() {
+            document.getElementById('score-display').innerText = state.score.toString().padStart(2, '0');
+            document.getElementById('round-label').innerText = `Ronde ${state.round} / ${state.totalRounds}`;
+            document.getElementById('progress-fill').style.width = (state.round / state.totalRounds * 100) + '%';
+        }
+
+        // Selesai Game
+        function endGame() {
+            state.active = false;
+            overlay.classList.remove('hidden');
+            scResult.classList.remove('hidden');
+            dot.classList.add('opacity-0');
+
+            document.getElementById('result-score').innerText = state.score;
+            document.getElementById('result-correct').innerText = state.correct;
+            document.getElementById('result-acc').innerText = Math.round((state.correct / state.totalRounds) * 100) + '%';
+        }
+
+        // Event Listener Keyboard
+        window.addEventListener('keydown', (e) => {
+            const k = e.key.toLowerCase();
+            if (KEYS.includes(k)) handleInput(k);
+        });
+    </script>
+</body>
+</html>
